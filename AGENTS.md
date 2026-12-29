@@ -4,7 +4,7 @@
 
 ## Hard stops
 
-- Read-only data queries: all organization, project, issue, and event actions plus `build_authorize_url` are `riskLevel: "read"`. OAuth token-minting actions (`exchange_code_for_token`, `refresh_token`) are `riskLevel: "write"` per `@bitsentry/connector-sdk` 0.2.0 manifest safety. Add other write actions only when a maintainer asks.
+- Read-only data queries: all organization, project, issue, and event actions plus `build_authorize_url` are `riskLevel: "read"`. OAuth token-minting actions (`exchange_code_for_token`, `refresh_token`) are `riskLevel: "write"` per `@bitsentry/connector-sdk` 0.4.0 manifest safety. Add other write actions only when a maintainer asks.
 - Never call a real Sentry organization unless asked. Tests in `src/connector.spec.ts` stub `fetch`.
 - Keep `accessToken`, `refreshToken`, `clientSecret` and `codeVerifier` out of logs, errors and summaries. Only the OAuth exchange and refresh actions return tokens, in `data`, for the host.
 - Requests go only over HTTPS to `sentry.io` or a host in `SENTRY_ALLOWED_BASE_URLS`, with redirects refused.
