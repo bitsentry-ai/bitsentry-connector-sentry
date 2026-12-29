@@ -1,27 +1,27 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  CURRENT_PLUGIN_CONTRACT_VERSION,
-  assertPluginManifestSafety,
-  desktopCodePluginSchema,
-  toPluginDescriptor,
-  type DesktopCodePluginAction,
-} from "@bitsentry/plugin-sdk";
-import { DEFAULT_MAX_BODY_BYTES } from "@bitsentry/plugin-sdk/http";
-import { readRecord } from "@bitsentry/plugin-sdk/parsers";
+  CURRENT_CONNECTOR_CONTRACT_VERSION,
+  assertConnectorManifestSafety,
+  desktopCodeConnectorSchema,
+  toConnectorDescriptor,
+  type DesktopCodeConnectorAction,
+} from "@bitsentry/connector-sdk";
+import { DEFAULT_MAX_BODY_BYTES } from "@bitsentry/connector-sdk/http";
+import { readRecord } from "@bitsentry/connector-sdk/parsers";
 import {
   createJsonResponse,
   createStubFetch,
   createTestActionContext,
   createTestOperationContext,
   createTextResponse,
-} from "@bitsentry/plugin-sdk/testing";
-import plugin from "./plugin";
+} from "@bitsentry/connector-sdk/testing";
+import connector from "./connector";
 
-function action(id: string): DesktopCodePluginAction {
-  const match = plugin.actions.find((candidate) => candidate.id === id);
+function action(id: string): DesktopCodeConnectorAction {
+  const match = connector.actions.find((candidate) => candidate.id === id);
   if (match === undefined) {
-    throw new Error(`Missing Sentry plugin action: ${id}`);
+    throw new Error(`Missing Sentry connector action: ${id}`);
   }
 
   return match;
@@ -36,7 +36,7 @@ function sentryContext(
   } = {},
 ) {
   return createTestActionContext({
-    pluginId: plugin.id,
+    connectorId: connector.id,
     actionId,
     auth: overrides.auth ?? {
       accessToken: "sentry-token",
@@ -47,7 +47,7 @@ function sentryContext(
   });
 }
 
-describe("Sentry plugin package", () => {
+describe("Sentry connector package", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -55,12 +55,12 @@ describe("Sentry plugin package", () => {
   });
 
   it("satisfies SDK 0.2.0 schema, manifest safety invariants, and OAuth secret metadata", () => {
-    desktopCodePluginSchema.parse(plugin);
-    const descriptor = toPluginDescriptor(plugin);
-    assertPluginManifestSafety(descriptor);
+    desktopCodeConnectorSchema.parse(connector);
+    const descriptor = toConnectorDescriptor(connector);
+    assertConnectorManifestSafety(descriptor);
 
     expect(descriptor.metadata?.contractVersion).toBe(
-      CURRENT_PLUGIN_CONTRACT_VERSION,
+      CURRENT_CONNECTOR_CONTRACT_VERSION,
     );
     expect(descriptor.metadata?.dataSource?.oauth?.publicClient).toBe(false);
     expect(action("exchange_code_for_token").riskLevel).toBe("write");
@@ -85,10 +85,10 @@ describe("Sentry plugin package", () => {
   });
 
   it("resolves setup and builds auth and probe auth from dataSource hooks", () => {
-    expect(plugin.dataSource).toBeDefined();
+    expect(connector.dataSource).toBeDefined();
     const { host } = sentryContext("list_organizations");
-    const resolved = plugin.dataSource?.resolveSetup?.({
-      pluginId: plugin.id,
+    const resolved = connector.dataSource?.resolveSetup?.({
+      connectorId: connector.id,
       setupValues: {
         authToken: "  sntry-token  ",
         orgSlug: " acme ",
@@ -104,8 +104,8 @@ describe("Sentry plugin package", () => {
       },
     });
 
-    const builtAuth = plugin.dataSource?.buildAuth?.({
-      pluginId: plugin.id,
+    const builtAuth = connector.dataSource?.buildAuth?.({
+      connectorId: connector.id,
       source: {
         sourceType: "sentry",
         accessTokenRef: "sntry-token",
@@ -119,8 +119,8 @@ describe("Sentry plugin package", () => {
       baseUrl: "https://sentry.io",
     });
 
-    const probeAuth = plugin.dataSource?.buildProbeAuth?.({
-      pluginId: plugin.id,
+    const probeAuth = connector.dataSource?.buildProbeAuth?.({
+      connectorId: connector.id,
       persistedSetup: {
         accessTokenRef: "probe-token",
         configuration: { orgSlug: "acme" },

@@ -1,11 +1,11 @@
 import type {
-  DesktopCodePlugin,
-  DesktopPluginCodeActionContext,
-  DesktopPluginCodeActionHandlerResult,
-  DesktopPluginOperationContext,
-  DesktopPluginPersistedDataSourceSetup,
-  DesktopPluginResolveDataSourceSetupContext,
-} from "@bitsentry/plugin-sdk";
+  DesktopCodeConnector,
+  DesktopConnectorCodeActionContext,
+  DesktopConnectorCodeActionHandlerResult,
+  DesktopConnectorOperationContext,
+  DesktopConnectorPersistedDataSourceSetup,
+  DesktopConnectorResolveDataSourceSetupContext,
+} from "@bitsentry/connector-sdk";
 import {
   checkOperationDeadline,
   extractJsonErrorField,
@@ -14,8 +14,8 @@ import {
   redactText,
   resolveAllowedBaseUrl,
   type FetchJsonResult,
-} from "@bitsentry/plugin-sdk/http";
-import { createPkceOAuthActions } from "@bitsentry/plugin-sdk/oauth";
+} from "@bitsentry/connector-sdk/http";
+import { createPkceOAuthActions } from "@bitsentry/connector-sdk/oauth";
 import {
   boundedInteger,
   parseIsoDate,
@@ -26,13 +26,13 @@ import {
   readStringArray,
   requireRecordArray,
   requireString,
-} from "@bitsentry/plugin-sdk/parsers";
+} from "@bitsentry/connector-sdk/parsers";
 import {
-  CURRENT_PLUGIN_CONTRACT_VERSION,
+  CURRENT_CONNECTOR_CONTRACT_VERSION,
   createDataSourceAuthBuilders,
-  pluginField,
-  pluginSuccess,
-} from "@bitsentry/plugin-sdk/runtime";
+  connectorField,
+  connectorSuccess,
+} from "@bitsentry/connector-sdk/runtime";
 
 const SENTRY_DEFAULT_ORIGIN = "https://sentry.io";
 const SENTRY_API_PATH = "/api/0";
@@ -183,7 +183,7 @@ async function sentryGet(
   url: string,
   accessToken: string,
   label: string,
-  operation?: DesktopPluginOperationContext,
+  operation?: DesktopConnectorOperationContext,
 ): Promise<{ headers: Headers; data: unknown }> {
   const preflight = checkOperationDeadline(operation);
   if (preflight !== undefined) {
@@ -211,9 +211,9 @@ async function fetchPaginatedRecords(
   baseUrl: URL,
   accessToken: string,
   label: string,
-  operation?: DesktopPluginOperationContext,
+  operation?: DesktopConnectorOperationContext,
 ): Promise<Record<string, unknown>[]> {
-  let pageOp: DesktopPluginOperationContext = {
+  let pageOp: DesktopConnectorOperationContext = {
     ...operation,
     deadlineAt: Date.now() + PAGINATION_TIMEOUT_MS,
   };
@@ -260,8 +260,8 @@ async function fetchPaginatedRecords(
 }
 
 async function listOrganizations(
-  context: DesktopPluginCodeActionContext,
-): Promise<DesktopPluginCodeActionHandlerResult> {
+  context: DesktopConnectorCodeActionContext,
+): Promise<DesktopConnectorCodeActionHandlerResult> {
   const token = requireString(context.auth.accessToken, "accessToken");
   const records = await fetchPaginatedRecords(
     new URL(
@@ -275,15 +275,15 @@ async function listOrganizations(
     const slug = readString(item.slug, readScalarString(item.id));
     return { slug, name: readString(item.name, slug) };
   });
-  return pluginSuccess(
+  return connectorSuccess(
     `Fetched ${String(organizations.length)} Sentry organizations.`,
     organizations,
   );
 }
 
 async function listProjects(
-  context: DesktopPluginCodeActionContext,
-): Promise<DesktopPluginCodeActionHandlerResult> {
+  context: DesktopConnectorCodeActionContext,
+): Promise<DesktopConnectorCodeActionHandlerResult> {
   const token = requireString(context.auth.accessToken, "accessToken");
   const orgSlug = requireOrgSlug(context.input.orgSlug);
   const records = await fetchPaginatedRecords(
@@ -304,16 +304,16 @@ async function listProjects(
       organizationId: orgSlug,
     };
   });
-  return pluginSuccess(
+  return connectorSuccess(
     `Fetched ${String(projects.length)} Sentry projects.`,
     projects,
   );
 }
 
 async function fetchIssues(
-  context: DesktopPluginCodeActionContext,
+  context: DesktopConnectorCodeActionContext,
   queryOverride: string,
-): Promise<DesktopPluginCodeActionHandlerResult> {
+): Promise<DesktopConnectorCodeActionHandlerResult> {
   const token = requireString(context.auth.accessToken, "accessToken");
   const orgSlug = requireOrgSlug(context.input.orgSlug);
   const url = new URL(
@@ -347,7 +347,7 @@ async function fetchIssues(
   );
   const issues = requireRecordArray(response.data, "Sentry issues response");
   const page = parseNextCursor(response.headers.get("link"));
-  return pluginSuccess(`Fetched ${String(issues.length)} Sentry issues.`, {
+  return connectorSuccess(`Fetched ${String(issues.length)} Sentry issues.`, {
     issues,
     nextCursor: page.nextCursor,
     hasMore: page.hasMore,
@@ -355,8 +355,8 @@ async function fetchIssues(
 }
 
 async function listIssues(
-  context: DesktopPluginCodeActionContext,
-): Promise<DesktopPluginCodeActionHandlerResult> {
+  context: DesktopConnectorCodeActionContext,
+): Promise<DesktopConnectorCodeActionHandlerResult> {
   const { sinceIso, untilIso } = validateDateRange(
     context.input.since,
     context.input.until,
@@ -372,8 +372,8 @@ async function listIssues(
 }
 
 async function listIssueEvents(
-  context: DesktopPluginCodeActionContext,
-): Promise<DesktopPluginCodeActionHandlerResult> {
+  context: DesktopConnectorCodeActionContext,
+): Promise<DesktopConnectorCodeActionHandlerResult> {
   const token = requireString(context.auth.accessToken, "accessToken");
   const orgSlug = requireOrgSlug(context.input.orgSlug);
   const issueId = requirePattern(
@@ -414,7 +414,7 @@ async function listIssueEvents(
     "Sentry issue events response",
   );
   const page = parseNextCursor(response.headers.get("link"));
-  return pluginSuccess(`Fetched ${String(events.length)} Sentry events.`, {
+  return connectorSuccess(`Fetched ${String(events.length)} Sentry events.`, {
     events,
     nextCursor: page.nextCursor,
     hasMore: page.hasMore,
@@ -422,8 +422,8 @@ async function listIssueEvents(
 }
 
 function resolveSetup(
-  context: DesktopPluginResolveDataSourceSetupContext,
-): DesktopPluginPersistedDataSourceSetup {
+  context: DesktopConnectorResolveDataSourceSetupContext,
+): DesktopConnectorPersistedDataSourceSetup {
   const values = readRecord(context.setupValues);
   const orgSlug = readOptionalString(values.orgSlug);
   const projectSlugs = readStringArray(values.projectSlugs);
@@ -440,37 +440,37 @@ function resolveSetup(
   };
 }
 
-const orgSlugField = pluginField("orgSlug", "Organization slug", {
+const orgSlugField = connectorField("orgSlug", "Organization slug", {
   required: true,
 });
 const projectFilterFields = [
-  pluginField("projectIds", "Project IDs", {
+  connectorField("projectIds", "Project IDs", {
     type: "string_array",
     defaultValue: [],
   }),
-  pluginField("projectSlugs", "Project slugs", {
+  connectorField("projectSlugs", "Project slugs", {
     type: "string_array",
     defaultValue: [],
   }),
 ];
-const limitField = pluginField("limit", "Limit", {
+const limitField = connectorField("limit", "Limit", {
   type: "number",
   defaultValue: DEFAULT_LIMIT,
 });
-const cursorField = pluginField("cursor", "Cursor");
+const cursorField = connectorField("cursor", "Cursor");
 const dateRangeFields = [
-  pluginField("since", "Since"),
-  pluginField("until", "Until"),
+  connectorField("since", "Since"),
+  connectorField("until", "Until"),
 ];
 
-const plugin: DesktopCodePlugin = {
+const connector: DesktopCodeConnector = {
   type: "data_source",
   id: "sentry",
   name: "Sentry",
   version: "0.1.0",
   description: "Queries Sentry organizations, projects, issues, and events.",
   metadata: {
-    contractVersion: CURRENT_PLUGIN_CONTRACT_VERSION,
+    contractVersion: CURRENT_CONNECTOR_CONTRACT_VERSION,
     dataSource: {
       sourceType: "sentry",
       setupFields: [
@@ -520,8 +520,8 @@ const plugin: DesktopCodePlugin = {
   },
   auth: {
     fields: [
-      pluginField("accessToken", "Sentry access token", { secret: true }),
-      pluginField("baseUrl", "Sentry base URL"),
+      connectorField("accessToken", "Sentry access token", { secret: true }),
+      connectorField("baseUrl", "Sentry base URL"),
     ],
   },
   actions: [
@@ -556,7 +556,7 @@ const plugin: DesktopCodePlugin = {
       fields: [
         orgSlugField,
         ...projectFilterFields,
-        pluginField("query", "Query", { defaultValue: "" }),
+        connectorField("query", "Query", { defaultValue: "" }),
         limitField,
         cursorField,
       ],
@@ -584,7 +584,7 @@ const plugin: DesktopCodePlugin = {
       riskLevel: "read",
       fields: [
         orgSlugField,
-        pluginField("issueId", "Issue ID", { required: true }),
+        connectorField("issueId", "Issue ID", { required: true }),
         limitField,
         cursorField,
         ...dateRangeFields,
@@ -594,5 +594,5 @@ const plugin: DesktopCodePlugin = {
   ],
 };
 
-export { plugin };
-export default plugin;
+export { connector };
+export default connector;
