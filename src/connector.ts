@@ -467,7 +467,7 @@ const connector: DesktopCodeConnector = {
   type: "data_source",
   id: "sentry",
   name: "Sentry",
-  version: "0.1.0",
+  version: "0.4.0",
   description: "Queries Sentry organizations, projects, issues, and events.",
   metadata: {
     contractVersion: CURRENT_CONNECTOR_CONTRACT_VERSION,
