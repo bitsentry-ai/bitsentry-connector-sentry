@@ -2,17 +2,30 @@
 
 BitSentry code connector for Sentry organizations, projects, and issues.
 
-This package is source for a first-party BitSentry Desktop connector. In v1, CI builds the
-TypeScript connector into a single `connector.js` artifact, uploads that artifact to the
-BitSentry Cloudflare R2 bucket, and updates the first-party YAML index.
+## Install
 
-```sh
-pnpm run build
-```
-
-Users install the published artifact through the index, not from an npm package or
-archive:
+In BitSentry Desktop, open **Installed connectors** in the settings and press
+**Install connector**. You can also use the command line:
 
 ```sh
 bitsentry connector install sentry
 ```
+
+Both download `sentry.connector.js` from the
+[releases of this repository](https://github.com/bitsentry-ai/bitsentry-connector-sentry/releases)
+and check it against the checksum in the BitSentry connector index.
+
+## Local development
+
+```sh
+pnpm install --ignore-workspace
+pnpm run format
+pnpm run lint
+pnpm run typecheck
+pnpm test
+pnpm run build
+```
+
+## License
+
+Apache-2.0
